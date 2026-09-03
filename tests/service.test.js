@@ -411,6 +411,28 @@ describe('LaunchAgent Service Manager (scripts/service.js)', () => {
       const output = loggedMessages.join('\n');
       assert.match(output, /No log file found at \/fake\/logs\/bridge\.log yet\./);
     });
+
+    it('should include stderr log output when stderr log file exists and is non-empty', () => {
+      const logger = createMockLogger();
+      const mockFs = {
+        existsSync: (p) => p.includes('bridge.log') || p.includes('bridge.error.log'),
+        readFileSync: (p) => p.includes('bridge.error.log') ? 'Error line 1\nError line 2' : 'Out line 1'
+      };
+
+      const res = logs({
+        fs: mockFs,
+        exec: null,
+        logger,
+        stdoutLog: '/fake/logs/bridge.log',
+        stderrLog: '/fake/logs/bridge.error.log'
+      }, 10);
+
+      assert.equal(res.exists, true);
+      assert.equal(res.errorContent, 'Error line 1\nError line 2');
+      const output = loggedMessages.join('\n');
+      assert.match(output, /--- Last 10 lines of errors/);
+      assert.match(output, /Error line 1\nError line 2/);
+    });
   });
 
   describe('runCli', () => {

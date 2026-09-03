@@ -1,9 +1,10 @@
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const { execSync } = require('child_process');
 
 const SERVICE_NAME = 'com.pilz.google-home-buttplug';
-const HOME_DIR = process.env.HOME || '/Users/pilz';
+const HOME_DIR = process.env.HOME || (typeof os.homedir === 'function' ? os.homedir() : '/Users/pilz');
 const LAUNCH_AGENTS_DIR = path.join(HOME_DIR, 'Library', 'LaunchAgents');
 const PLIST_PATH = path.join(LAUNCH_AGENTS_DIR, `${SERVICE_NAME}.plist`);
 const PROJECT_DIR = path.resolve(__dirname, '..');
@@ -200,7 +201,20 @@ function logs(options = {}, lines = 20) {
       }
     }
     cfg.logger.log(content);
-    return { exists: true, content };
+
+    let errContent = '';
+    if (cfg.fs.existsSync(cfg.stderrLog)) {
+      try {
+        const fullErr = cfg.fs.readFileSync(cfg.stderrLog, 'utf8').trim();
+        if (fullErr) {
+          errContent = fullErr.split('\n').slice(-lines).join('\n');
+          cfg.logger.log(`\n--- Last ${lines} lines of errors (${cfg.stderrLog}) ---`);
+          cfg.logger.log(errContent);
+        }
+      } catch (_) {}
+    }
+
+    return { exists: true, content, errorContent: errContent || null };
   } else {
     cfg.logger.log(`No log file found at ${cfg.stdoutLog} yet.`);
     return { exists: false };
@@ -232,7 +246,10 @@ function runCli(command, options = {}) {
 }
 
 if (require.main === module) {
-  runCli(process.argv[2]);
+  const lineArg = process.argv[3] ? parseInt(process.argv[3], 10) : undefined;
+  runCli(process.argv[2], {
+    lines: Number.isFinite(lineArg) && lineArg > 0 ? lineArg : undefined
+  });
 }
 
 module.exports = {
