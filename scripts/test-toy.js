@@ -38,6 +38,7 @@ async function testHardware(options = {}) {
     return { success: false, error: err, devices: [] };
   }
 
+  let devices = [];
   try {
     logger.log(`Scanning for devices (waiting ${scanDurationMs / 1000}s)...`);
     if (typeof client.startScanning === 'function') {
@@ -50,7 +51,7 @@ async function testHardware(options = {}) {
       await client.stopScanning();
     }
 
-    const devices = client.devices instanceof Map
+    devices = client.devices instanceof Map
       ? Array.from(client.devices.values())
       : (Array.isArray(client.devices) ? client.devices : []);
 
@@ -64,22 +65,37 @@ async function testHardware(options = {}) {
     for (const device of devices) {
       logger.log(`\nTesting device: "${device.name}"`);
       logger.log(`Sending 20% vibration pulse for ${pulseDurationMs / 1000}s...`);
-      if (typeof device.runOutput === 'function' && DeviceOutput?.Vibrate?.percent) {
-        await device.runOutput(DeviceOutput.Vibrate.percent(0.2));
-      } else if (typeof device.vibrate === 'function') {
-        await device.vibrate(0.2);
-      }
-      if (pulseDurationMs > 0) {
-        await new Promise(resolve => setTimeout(resolve, pulseDurationMs));
-      }
-      if (typeof device.stop === 'function') {
-        await device.stop();
+      try {
+        if (typeof device.runOutput === 'function' && DeviceOutput?.Vibrate?.percent) {
+          await device.runOutput(DeviceOutput.Vibrate.percent(0.2));
+        } else if (typeof device.vibrate === 'function') {
+          await device.vibrate(0.2);
+        }
+        if (pulseDurationMs > 0) {
+          await new Promise(resolve => setTimeout(resolve, pulseDurationMs));
+        }
+      } finally {
+        if (typeof device.stop === 'function') {
+          await device.stop().catch(() => {});
+        }
       }
       logger.log('Test pulse completed.');
     }
 
     logger.log('\nHardware smoke test finished successfully!');
     return { success: true, devices };
+  } catch (err) {
+    logger.error('Error during hardware test execution:', err.message || String(err));
+    // Ensure all discovered devices are commanded to stop
+    await Promise.allSettled(devices.map(d => (typeof d?.stop === 'function' ? d.stop() : Promise.resolve())));
+    if (throwOnError) {
+      throw err;
+    }
+    if (exitOnError) {
+      exitHandler(1);
+      return { success: false, error: err, devices };
+    }
+    return { success: false, error: err, devices };
   } finally {
     if (typeof client.disconnect === 'function') {
       await client.disconnect().catch(() => {});

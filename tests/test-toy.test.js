@@ -253,6 +253,62 @@ describe('test-toy hardware smoke test script', () => {
 
       assert.equal(exitCode, 1);
     });
+
+    it('should catch error during scanning, stop devices, disconnect, and return failure object', async () => {
+      let disconnected = false;
+      const mockClient = {
+        connect: async () => {},
+        startScanning: async () => {
+          throw new Error('Scanning failed catastrophically');
+        },
+        disconnect: async () => { disconnected = true; }
+      };
+
+      const result = await testHardware({
+        client: mockClient,
+        connector: {},
+        logger: mockLogger
+      });
+
+      assert.equal(result.success, false);
+      assert.equal(result.error.message, 'Scanning failed catastrophically');
+      assert.equal(disconnected, true);
+      const combinedErrors = loggedErrors.join('\n');
+      assert.match(combinedErrors, /Error during hardware test execution:/);
+    });
+
+    it('should catch error during device vibration, ensure device is stopped, and disconnect', async () => {
+      let devStopCount = 0;
+      let disconnected = false;
+      const mockDev = {
+        name: 'Faulty Toy',
+        runOutput: async () => {
+          throw new Error('Device actuator blown');
+        },
+        stop: async () => { devStopCount++; }
+      };
+
+      const mockClient = {
+        devices: [mockDev],
+        connect: async () => {},
+        startScanning: async () => {},
+        stopScanning: async () => {},
+        disconnect: async () => { disconnected = true; }
+      };
+
+      const result = await testHardware({
+        client: mockClient,
+        connector: {},
+        scanDurationMs: 1,
+        pulseDurationMs: 1,
+        logger: mockLogger
+      });
+
+      assert.equal(result.success, false);
+      assert.equal(result.error.message, 'Device actuator blown');
+      assert.ok(devStopCount >= 1, 'Device stop should be called');
+      assert.equal(disconnected, true);
+    });
   });
 
   describe('Default instantiation', () => {
