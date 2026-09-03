@@ -330,7 +330,7 @@ describe('Application Entrypoint (src/index.js)', () => {
   });
 
   describe('registerProcessHandlers', () => {
-    it('should register listeners for SIGINT, SIGTERM, SIGHUP, and uncaughtException', () => {
+    it('should register listeners for SIGINT, SIGTERM, SIGHUP, uncaughtException, and unhandledRejection', () => {
       const addedListeners = [];
       const origProcessOn = process.on;
 
@@ -345,6 +345,7 @@ describe('Application Entrypoint (src/index.js)', () => {
         assert.ok(addedListeners.includes('SIGTERM'), 'should register SIGTERM');
         assert.ok(addedListeners.includes('SIGHUP'), 'should register SIGHUP');
         assert.ok(addedListeners.includes('uncaughtException'), 'should register uncaughtException');
+        assert.ok(addedListeners.includes('unhandledRejection'), 'should register unhandledRejection');
       } finally {
         process.on = origProcessOn;
       }

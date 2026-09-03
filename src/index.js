@@ -125,11 +125,18 @@ async function emergencyStop(err, exit = (require.main === module)) {
 }
 
 function registerProcessHandlers() {
-  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGINT', () => {
+    if (isShuttingDown) {
+      console.warn('\n[Bridge] Force exiting on second SIGINT...');
+      process.exit(1);
+    }
+    shutdown('SIGINT');
+  });
   process.on('SIGTERM', () => shutdown('SIGTERM'));
   process.on('SIGHUP', () => shutdown('SIGHUP'));
 
   process.on('uncaughtException', (err) => emergencyStop(err));
+  process.on('unhandledRejection', (err) => emergencyStop(err));
 }
 
 const bridge = {
