@@ -1,0 +1,24 @@
+{
+  "name": "google-home-buttplug",
+  "version": "1.0.0",
+  "description": "Native macOS bridge connecting Google Home to Intiface/Buttplug via Sinric Pro",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test tests/**/*.test.js",
+    "setup": "node scripts/setup.js",
+    "test:toy": "node scripts/test-toy.js",
+    "service:install": "node scripts/service.js install",
+    "service:uninstall": "node scripts/service.js uninstall",
+    "service:status": "node scripts/service.js status",
+    "service:logs": "node scripts/service.js logs"
+  },
+  "dependencies": {
+    "buttplug": "^5.0.1",
+    "dotenv": "^16.4.7",
+    "sinricpro": "^5.1.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
